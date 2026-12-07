@@ -72,6 +72,27 @@ export const getSingleSummarizedReport = async (data, thunkAPI) => {
     }
 };
 
+export const getSummarizedObservationSources = async (data, thunkAPI) => {
+    try {
+        const { user } = thunkAPI.getState().auth;
+        const props = await axios.get(
+            `${baseUrl}/summarizedReport/report/consolidated-observation/sources`,
+            {
+                params: {
+                    reportId: data?.reportId,
+                    consolidatedObservationId: data?.consolidatedObservationId,
+                },
+                headers: {
+                    Authorization: `Bearer ${user[0]?.token}`,
+                },
+            }
+        );
+        return props.data;
+    } catch (error) {
+        return thunkAPI.rejectWithValue(error);
+    }
+};
+
 export const getSingleSummarizedReportAfterReportSave = async (
     data,
     thunkAPI

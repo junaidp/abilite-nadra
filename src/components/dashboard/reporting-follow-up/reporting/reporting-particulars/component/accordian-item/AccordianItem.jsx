@@ -48,6 +48,7 @@ const AccordianItem = ({
   detailsLoading,
   detailsLoaded,
   onToggle,
+  onAuditeeChange,
 }) => {
   const { user } = useSelector((state) => state?.auth);
 
@@ -134,6 +135,7 @@ const AccordianItem = ({
                   singleReport={singleReport}
                   allUsers={allUsers}
                   setReport={setReport}
+                  onAuditeeChange={onAuditeeChange}
                   handleChange={handleChange}
                   handleObservationChange={handleObservationChange}
                   handleManagementCommentsChange={handleManagementCommentsChange}

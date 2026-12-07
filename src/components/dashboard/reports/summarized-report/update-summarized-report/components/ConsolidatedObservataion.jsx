@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import Chip from "@mui/material/Chip";
 import UpdateRichTextEditor from "../../../../../common/update-rich-text-editor/UpdateRichTextEditor";
+import SourceObservations from "./SourceObservations";
 
 /**
  * Displays and allows editing of consolidated audit observations grouped by area.
  * Each observation includes a rich-text editor for key findings and associated sub-location chips.
  */
-const consolidatedObservation = ({ editableSummarizedReport, allLocations, onKeyFindingChange }) => {
+const ConsolidatedObservation = ({ reportId, editableSummarizedReport, allLocations, onKeyFindingChange }) => {
     // Create a lookup map for sub-location descriptions for quick access
     const subLocationMap = useMemo(() => {
         const map = {};
@@ -36,7 +37,7 @@ const consolidatedObservation = ({ editableSummarizedReport, allLocations, onKey
         <div className="mt-3 mb-3">
             {sortedConsolidationItems.map(
                 (consolidatedItem, idx) => (
-                    <div key={idx}>
+                    <div key={consolidatedItem?.id || idx}>
                         {/* Area Header */}
                         <p className="mb-3 heading fw-bold">
                             Area ({consolidatedItem?.area || "Unnamed Area"})
@@ -46,7 +47,7 @@ const consolidatedObservation = ({ editableSummarizedReport, allLocations, onKey
                         {/* Consolidated Observations */}
                         {consolidatedItem?.consolidatedObservations?.map(
                             (observation, obsIdx) => (
-                                <div key={obsIdx} className="mb-3">
+                                <div key={observation?.id || obsIdx} className="mb-3">
                                     {/* Observation Title */}
                                     <p className="mb-3 heading">
                                         {observation?.observationTitle || "Untitled Observation"}
@@ -64,6 +65,11 @@ const consolidatedObservation = ({ editableSummarizedReport, allLocations, onKey
                                             />
                                         </div>
                                     </div>
+
+                                    <SourceObservations
+                                        reportId={reportId}
+                                        consolidatedObservationId={observation?.id}
+                                    />
 
                                     {/* Locations */}
                                     <div className="col-lg-12 mb-3">
@@ -95,4 +101,4 @@ const consolidatedObservation = ({ editableSummarizedReport, allLocations, onKey
     );
 };
 
-export default consolidatedObservation;
+export default ConsolidatedObservation;

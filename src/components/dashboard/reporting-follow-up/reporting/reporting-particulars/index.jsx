@@ -10,6 +10,7 @@ import {
   Select,
 } from "@mui/material";
 import { toast } from "react-toastify";
+import { saveReportingDefaultAuditee } from "../../../../../global-redux/reducers/reporting/thunk";
 
 import {
   resetReportingAddSuccess,
@@ -93,6 +94,10 @@ const ReportingParticulars = () => {
   const [loadedObservationIds, setLoadedObservationIds] = React.useState({});
   const [page, setPage] = React.useState(1);
   const [itemsPerPage, setItemsPerPage] = React.useState(10);
+  const [savedDefault, setSavedDefault] = React.useState(null);
+  const [defaultSelection, setDefaultSelection] = React.useState(null);
+  const [savingDefault, setSavingDefault] = React.useState(false);
+  const [auditeeDrafts, setAuditeeDrafts] = React.useState({});
   const focusedObservationHandledRef = React.useRef(null);
   const focusedObservationScrolledRef = React.useRef(null);
 
@@ -116,6 +121,53 @@ const ReportingParticulars = () => {
     () => report?.reportingList || [],
     [report?.reportingList]
   );
+  const savedDefaultId = savedDefault?.reportingId === reportingId
+    ? savedDefault.id
+    : report?.defaultAuditeeId;
+  const selectedDefaultId = defaultSelection?.reportingId === reportingId
+    ? defaultSelection.id
+    : savedDefaultId;
+  const defaultAuditee = managementAuditees?.find(
+    (auditee) => Number(auditee.id) === Number(savedDefaultId)
+  );
+  const canViewDefault = !isManagementAuditee
+    && Number(report?.id) === Number(reportingId)
+    && report?.canEditDefaultAuditee;
+  const canEditDefault = canViewDefault
+    && currentReportingList.some((item) => Number(item.stepNo) < 4);
+
+  const handleAuditeeChange = React.useCallback((observationId, auditee) => {
+    setAuditeeDrafts((previous) => ({
+      ...previous,
+      [observationId]: { reportingId, auditee },
+    }));
+  }, [reportingId]);
+
+  const handleSaveDefault = async () => {
+    if (!canEditDefault || !selectedDefaultId || savingDefault) return;
+    setSavingDefault(true);
+    try {
+      await saveReportingDefaultAuditee(reportingId, selectedDefaultId, user[0]?.token);
+      setSavedDefault({ reportingId, id: selectedDefaultId });
+      setDefaultSelection(null);
+      toast.success("Default auditee saved.");
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message || "Could not save the default auditee.");
+    } finally {
+      setSavingDefault(false);
+    }
+  };
+
+  const withAuditeePrefill = (item) => {
+    if (isManagementAuditee || Number(item.stepNo) >= 4 || getReportingAuditeeId(item) > 0 || item.auditee) {
+      return item;
+    }
+    const draft = auditeeDrafts[item.id];
+    const auditee = draft?.reportingId === reportingId
+      ? draft.auditee
+      : canViewDefault ? defaultAuditee : null;
+    return auditee ? { ...item, auditee } : item;
+  };
   const paginatedReportingList = React.useMemo(
     () =>
       currentReportingList.slice(
@@ -574,6 +626,36 @@ const ReportingParticulars = () => {
             <div className="col-md-12">
               <hr />
               <div className="mb-0">{report?.title}</div>
+              {canViewDefault && (
+                <div className="d-flex align-items-center flex-wrap gap-2 mt-3">
+                  <FormControl size="small" sx={{ minWidth: 240 }} disabled={!canEditDefault || savingDefault}>
+                    <InputLabel id="default-auditee-label">Default auditee</InputLabel>
+                    <Select
+                      labelId="default-auditee-label"
+                      label="Default auditee"
+                      value={(canEditDefault ? selectedDefaultId : savedDefaultId) ?? ""}
+                      onChange={(event) => setDefaultSelection({ reportingId, id: event.target.value })}
+                    >
+                      {savedDefaultId && !defaultAuditee && (
+                        <MenuItem value={savedDefaultId} disabled>
+                          {report.defaultAuditeeName || `User ${savedDefaultId}`}
+                        </MenuItem>
+                      )}
+                      {managementAuditees?.map((auditee) => (
+                        <MenuItem key={auditee.id} value={auditee.id}>{auditee.name}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!canEditDefault || savingDefault || !selectedDefaultId || Number(selectedDefaultId) === Number(savedDefaultId)}
+                    onClick={handleSaveDefault}
+                  >
+                    {savingDefault ? "Saving..." : "Save default"}
+                  </button>
+                </div>
+              )}
 
               {/* ---------------------------
                 Accordion List
@@ -586,7 +668,8 @@ const ReportingParticulars = () => {
                       : paginatedReportingList?.map((item, index) => (
                         <AccordianItem
                           key={item?.id || index}
-                          item={item}
+                          item={withAuditeePrefill(item)}
+                          onAuditeeChange={handleAuditeeChange}
                           handleChange={handleChange}
                           loading={loading}
                           allUsers={managementAuditees}

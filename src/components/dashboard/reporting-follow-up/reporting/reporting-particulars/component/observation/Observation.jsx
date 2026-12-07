@@ -15,6 +15,7 @@ const ObservationSection = ({
   singleReport,
   allUsers = [],
   setReport = () => {},
+  onAuditeeChange,
   handleChange,
   handleObservationChange,
   handleManagementCommentsChange,
@@ -135,6 +136,7 @@ const ObservationSection = ({
           label="Auditee"
           value={item?.auditee?.name || ""}
           setReport={setReport}
+          onAuditeeChange={onAuditeeChange}
           list={auditeeOptions.map((auditee) => auditee?.name)}
           id={item?.id}
           allUsers={auditeeOptions}

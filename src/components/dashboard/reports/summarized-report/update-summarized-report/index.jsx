@@ -139,6 +139,7 @@ const UpdateSummarizedReport = () => {
                     {/* Consolidated Observations */}
                     {editableSummarizedReport?.length !== 0 && (
                         <ConsolidatedObservations
+                            reportId={Number(reportId)}
                             editableSummarizedReport={editableSummarizedReport}
                             allLocations={allLocations}
                             onKeyFindingChange={onKeyFindingChange}

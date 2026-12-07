@@ -26,6 +26,7 @@ const SelectComponent = ({
   id,
   allUsers = [],
   disabled = false,
+  onAuditeeChange,
 }) => {
   /**
    * Handles selection change and updates the report state immutably.
@@ -35,6 +36,7 @@ const SelectComponent = ({
       const selectedUser =
         allUsers.find((user) => user?.name === event.target.value) || null;
 
+      onAuditeeChange?.(id, selectedUser);
       setReport((prev) => ({
         ...prev,
         reportingList: prev?.reportingList?.map((report) =>
@@ -44,7 +46,7 @@ const SelectComponent = ({
         ),
       }));
     },
-    [allUsers, id, setReport]
+    [allUsers, id, onAuditeeChange, setReport]
   );
 
   /**

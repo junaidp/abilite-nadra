@@ -103,6 +103,20 @@ export const getInitialSingleReportLite = async (data, thunkAPI) => {
   }
 };
 
+export const saveReportingDefaultAuditee = async (reportId, auditeeId, token) => {
+  const { data } = await axios.post(
+    `${baseUrl}/reportingAndFollowUp/${reportId}/default-auditee`,
+    null,
+    {
+      params: { auditeeId },
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  if (!data?.status) {
+    throw new Error(data?.message || "Could not save the default auditee.");
+  }
+};
+
 export const getSingleObservation = async (data, thunkAPI) => {
   try {
     const { user } = thunkAPI.getState().auth;

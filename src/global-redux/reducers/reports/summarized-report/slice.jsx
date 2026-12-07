@@ -13,7 +13,8 @@ import {
     getAllLocations,
     downloadSummarizedReport,
     submitSummarizedReport,
-    approveSummarizedReport
+    approveSummarizedReport,
+    getSummarizedObservationSources,
 } from "./thunk";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
@@ -44,6 +45,11 @@ export const setupUpdateSummarizedReport = createAsyncThunk(
     async (data, thunkAPI) => {
         return updateSummarizedReport(data, thunkAPI);
     }
+);
+
+export const setupGetSummarizedObservationSources = createAsyncThunk(
+    "summarizedReport/getSummarizedObservationSources",
+    async (data, thunkAPI) => getSummarizedObservationSources(data, thunkAPI)
 );
 export const setupDeleteSummarizedReport = createAsyncThunk(
     "summarizedReport/deleteSummarizedReport",
