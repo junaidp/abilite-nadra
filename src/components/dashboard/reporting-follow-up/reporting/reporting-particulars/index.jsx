@@ -2,12 +2,14 @@ import React from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
+  Autocomplete,
   CircularProgress,
   FormControl,
   InputLabel,
   MenuItem,
   Pagination,
   Select,
+  TextField,
 } from "@mui/material";
 import { toast } from "react-toastify";
 import { saveReportingDefaultAuditee } from "../../../../../global-redux/reducers/reporting/thunk";
@@ -39,11 +41,13 @@ import FeedBackDialog from "../../components/FeedBackDialog";
 import ViewFirstFeedBackDialog from "../../components/FirstFeedBack";
 import ViewSecondFeedBackDialog from "../../components/SecondFeedBack";
 
-import { decryptString } from "../../../../../config/helper";
+import { decryptString, getStepStatusLabel } from "../../../../../config/helper";
 import {
   buildManagementResponseUpdate,
   buildReportingDetailsUpdate,
 } from "../../reportingUpdatePayload";
+
+const emptyFilters = { location: [], title: [], area: [], status: [] };
 
 const ReportingParticulars = () => {
   const navigate = useNavigate();
@@ -94,6 +98,7 @@ const ReportingParticulars = () => {
   const [loadedObservationIds, setLoadedObservationIds] = React.useState({});
   const [page, setPage] = React.useState(1);
   const [itemsPerPage, setItemsPerPage] = React.useState(10);
+  const [filters, setFilters] = React.useState(emptyFilters);
   const [savedDefault, setSavedDefault] = React.useState(null);
   const [defaultSelection, setDefaultSelection] = React.useState(null);
   const [savingDefault, setSavingDefault] = React.useState(false);
@@ -168,17 +173,65 @@ const ReportingParticulars = () => {
       : canViewDefault ? defaultAuditee : null;
     return auditee ? { ...item, auditee } : item;
   };
-  const paginatedReportingList = React.useMemo(
-    () =>
-      currentReportingList.slice(
-        (page - 1) * itemsPerPage,
-        page * itemsPerPage
-      ),
-    [currentReportingList, page, itemsPerPage]
-  );
+  const filterFields = React.useMemo(() => {
+    const statusLabel = (stepNo) => getStepStatusLabel(Number(stepNo), user[0]);
+    const locationNames = new Map(
+      (singleReport?.subLocationList || []).map(({ id, description }) => [
+        String(id), description,
+      ])
+    );
+    const savedItems = new Map(
+      (singleReport?.reportingList || []).map((item) => [item.id, item])
+    );
+    return [
+      {
+        key: "location",
+        label: "Location",
+        value: (item) => locationNames.get(String(item.subLocation)),
+      },
+      {
+        key: "title",
+        label: "Title",
+        value: (item) => (savedItems.get(item.id) ?? item).observationTitle?.trim(),
+      },
+      {
+        key: "area",
+        label: "Area",
+        value: (item) => (savedItems.get(item.id) ?? item).area?.trim(),
+      },
+      {
+        key: "status",
+        label: "Status",
+        options: [0, 2, 3, 4].map(statusLabel),
+        value: (item) => statusLabel(item.stepNo),
+      },
+    ];
+  }, [singleReport?.subLocationList, singleReport?.reportingList, user]);
+  const filterOptions = React.useMemo(() => filterFields.map(({ options, value }) => (
+    options ?? Array.from(
+      new Set(currentReportingList.map(value).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b))
+  )), [currentReportingList, filterFields]);
+  const filteredReportingList = React.useMemo(() => currentReportingList.filter((item) =>
+    filterFields.every(({ key, value }) =>
+      filters[key].length === 0 || filters[key].includes(value(item))
+    )
+  ), [currentReportingList, filterFields, filters]);
+  const pageCount = Math.ceil(filteredReportingList.length / itemsPerPage);
+  const currentPage = Math.min(page, Math.max(1, pageCount));
+  const paginatedReportingList = React.useMemo(() => filteredReportingList.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  ), [filteredReportingList, currentPage, itemsPerPage]);
+
+  const updateFilters = (updatedFilters) => {
+    setFilters(updatedFilters);
+    setPage(1);
+  };
 
   React.useEffect(() => {
     setPage(1);
+    setFilters(emptyFilters);
     setLoadingObservationIds({});
     setLoadedObservationIds({});
   }, [reportingId]);
@@ -222,23 +275,23 @@ const ReportingParticulars = () => {
   );
 
   React.useEffect(() => {
-    if (!focusedObservationId || !currentReportingList.length) return;
+    if (!focusedObservationId || !filteredReportingList.length) return;
 
     const focusKey = `${reportingId}-${focusedObservationId}`;
     if (focusedObservationHandledRef.current === focusKey) return;
 
-    const itemIndex = currentReportingList.findIndex(
+    const itemIndex = filteredReportingList.findIndex(
       (item) => Number(item?.id) === focusedObservationId
     );
     if (itemIndex < 0) return;
 
-    const focusedItem = currentReportingList[itemIndex];
+    const focusedItem = filteredReportingList[itemIndex];
     focusedObservationHandledRef.current = focusKey;
     setPage(Math.floor(itemIndex / itemsPerPage) + 1);
     setOpenAccordionId(focusedItem.id);
     fetchObservationDetails(focusedItem);
   }, [
-    currentReportingList,
+    filteredReportingList,
     fetchObservationDetails,
     focusedObservationId,
     itemsPerPage,
@@ -657,15 +710,41 @@ const ReportingParticulars = () => {
                 </div>
               )}
 
-              {/* ---------------------------
-                Accordion List
-                --------------------------- */}
+              {currentReportingList.length > 0 && (
+                <div className="d-flex flex-wrap align-items-start gap-2 mt-3">
+                  {filterFields.map(({ key, label }, index) => (
+                    <Autocomplete
+                      key={key}
+                      multiple
+                      disableCloseOnSelect
+                      limitTags={1}
+                      size="small"
+                      sx={{ flex: "1 1 200px", minWidth: 0 }}
+                      options={filterOptions[index]}
+                      value={filters[key]}
+                      onChange={(_, values) => updateFilters({ ...filters, [key]: values })}
+                      renderInput={(params) => <TextField {...params} label={label} />}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    disabled={Object.values(filters).every((values) => values.length === 0)}
+                    onClick={() => updateFilters(emptyFilters)}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
+
               <div className="row mt-3">
                 <div className="col-lg-12">
                   <div className="accordion" id="accordionFlushExample">
-                    {currentReportingList?.length === 0
-                      ? "No Reporting List Found"
-                      : paginatedReportingList?.map((item, index) => (
+                    {filteredReportingList.length === 0
+                      ? (currentReportingList.length === 0
+                        ? "No Reporting List Found"
+                        : "No observations match the selected filters.")
+                      : paginatedReportingList.map((item, index) => (
                         <AccordianItem
                           key={item?.id || index}
                           item={withAuditeePrefill(item)}
@@ -720,12 +799,12 @@ const ReportingParticulars = () => {
                         />
                       ))}
                   </div>
-                  {currentReportingList?.length > 0 && (
+                  {filteredReportingList.length > 0 && (
                     <div className="row mt-3">
                       <div className="col-lg-6 mb-4">
                         <Pagination
-                          count={Math.ceil(currentReportingList.length / itemsPerPage)}
-                          page={page}
+                          count={pageCount}
+                          page={currentPage}
                           onChange={(_, value) => setPage(value)}
                         />
                       </div>

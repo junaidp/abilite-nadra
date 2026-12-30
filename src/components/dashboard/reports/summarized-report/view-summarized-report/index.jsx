@@ -25,9 +25,10 @@ const ViewSummarizedReport = () => {
     const navigate = useNavigate();
     const { id } = useParams();
     const reportId = decryptString(id);
+    const reportQuery = `?reportId=${Number(reportId)}`;
 
     const { user } = useSelector((state) => state?.auth);
-    const { loading, allLocations, singleSummarizedReport } = useSelector(
+    const { reportDetailRequest, allLocations, singleSummarizedReport } = useSelector(
         (state) => state?.summarizedReport
     );
 
@@ -41,9 +42,9 @@ const ViewSummarizedReport = () => {
     // Fetch report details on mount
     React.useEffect(() => {
         if (user?.[0]?.token && reportId) {
-            dispatch(setupGetSingleSummarizedReport(`?reportId=${Number(reportId)}`));
+            dispatch(setupGetSingleSummarizedReport(reportQuery));
         }
-    }, [dispatch, user, reportId]);
+    }, [dispatch, user, reportId, reportQuery]);
 
     // Sidebar setup and cleanup on unmount
     React.useEffect(() => {
@@ -54,17 +55,18 @@ const ViewSummarizedReport = () => {
         };
     }, [dispatch]);
 
-    const isReportEmpty =
-        !singleSummarizedReport ||
-        (Object.keys(singleSummarizedReport).length === 0 &&
-            singleSummarizedReport.constructor === Object);
+    const detailStatus = reportDetailRequest?.query === reportQuery
+        ? reportDetailRequest.status
+        : "loading";
 
     return (
         <div className="overflow-y-hidden">
-            {loading ? (
-                <CircularProgress />
-            ) : isReportEmpty ? (
+            {detailStatus === "loading" ? (
+                <CircularProgress aria-label="Loading summarized report" />
+            ) : detailStatus === "missing" ? (
                 "Summarized Report Not Found"
+            ) : detailStatus === "failed" ? (
+                "Unable to load the summarized report."
             ) : (
                 <div className="mb-4">
                     <Header title="View Summarized Report" />

@@ -24,6 +24,7 @@ const initialState = {
     allSummarizedReports: [],
     jobsForSummarizedReports: [],
     singleSummarizedReport: {},
+    reportDetailRequest: null,
     summarizedReportAddSuccess: false,
     summarizedReportExtraFieldsAddSuccess: false,
     addReportLoading: false,
@@ -154,6 +155,7 @@ export const slice = createSlice({
                 state.allSummarizedReports = [],
                 state.jobsForSummarizedReports = [],
                 state.singleSummarizedReport = {},
+                state.reportDetailRequest = null,
                 state.summarizedReportAddSuccess = false,
                 state.summarizedReportExtraFieldsAddSuccess = false,
                 state.addReportLoading = false,
@@ -225,18 +227,29 @@ export const slice = createSlice({
             });
         // Get Single Internal  Audit Report
         builder
-            .addCase(setupGetSingleSummarizedReport.pending, (state) => {
-                state.loading = true;
+            .addCase(setupGetSingleSummarizedReport.pending, (state, { meta }) => {
+                state.reportDetailRequest = {
+                    query: meta.arg,
+                    requestId: meta.requestId,
+                    status: "loading",
+                };
             })
             .addCase(
                 setupGetSingleSummarizedReport.fulfilled,
-                (state, { payload }) => {
-                    state.loading = false;
-                    state.singleSummarizedReport = payload?.data || {}
+                (state, { payload, meta }) => {
+                    if (state.reportDetailRequest?.requestId !== meta.requestId) return;
+                    state.singleSummarizedReport = payload?.data || {};
+                    state.reportDetailRequest.status = payload?.data?.id ? "ready" : "failed";
                 }
             )
             .addCase(setupGetSingleSummarizedReport.rejected, (state, action) => {
-                state.loading = false;
+                if (state.reportDetailRequest?.requestId !== action.meta.requestId) return;
+                state.singleSummarizedReport = {};
+                if (action.payload?.response?.status === 404) {
+                    state.reportDetailRequest.status = "missing";
+                    return;
+                }
+                state.reportDetailRequest.status = "failed";
                 if (action.payload?.response?.data?.message) {
                     toast.error(action.payload.response.data.message);
                 } else {

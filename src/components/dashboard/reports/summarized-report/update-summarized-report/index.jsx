@@ -27,9 +27,10 @@ const UpdateSummarizedReport = () => {
     const navigate = useNavigate();
     const { id } = useParams();
     const reportId = decryptString(id);
+    const reportQuery = `?reportId=${Number(reportId)}`;
 
     const { user } = useSelector((state) => state?.auth);
-    const { loading, allLocations, singleSummarizedReport, addReportLoading } =
+    const { reportDetailRequest, allLocations, singleSummarizedReport, addReportLoading } =
         useSelector((state) => state?.summarizedReport);
 
     const [editableSummarizedReport, setEditableSummarizedReport] = useState({});
@@ -89,9 +90,9 @@ const UpdateSummarizedReport = () => {
     /** Fetch report data */
     useEffect(() => {
         if (user[0]?.token && reportId) {
-            dispatch(setupGetSingleSummarizedReport(`?reportId=${Number(reportId)}`));
+            dispatch(setupGetSingleSummarizedReport(reportQuery));
         }
-    }, [dispatch, user, reportId]);
+    }, [dispatch, user, reportId, reportQuery]);
 
     /** Initialize editable report state */
     useEffect(() => {
@@ -109,17 +110,20 @@ const UpdateSummarizedReport = () => {
         };
     }, [dispatch]);
 
-    const isReportEmpty =
-        !editableSummarizedReport ||
-        (Object.keys(editableSummarizedReport).length === 0 &&
-            editableSummarizedReport.constructor === Object);
+    const detailStatus = reportDetailRequest?.query === reportQuery
+        ? reportDetailRequest.status
+        : "loading";
+    const isPreparingEditor = detailStatus === "ready"
+        && Number(editableSummarizedReport?.id) !== Number(reportId);
 
     return (
         <div className="overflow-y-hidden">
-            {loading ? (
-                <CircularProgress />
-            ) : isReportEmpty ? (
+            {detailStatus === "loading" || isPreparingEditor ? (
+                <CircularProgress aria-label="Loading summarized report" />
+            ) : detailStatus === "missing" ? (
                 "Summarized Report Not Found"
+            ) : detailStatus === "failed" ? (
+                "Unable to load the summarized report."
             ) : (
                 <div className="mb-4">
                     <Header title="Update Summarized Report" />
